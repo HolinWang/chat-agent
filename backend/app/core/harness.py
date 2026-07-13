@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .context import get_session_state
+
+
+@dataclass
+class HarnessResult:
+    answer: str
+    intent: str
+    sources: list[str]
+    debug: dict[str, str | list[str]]
+
+
+CACHE: dict[str, HarnessResult] = {}
+
+
+def _cache_key(message: str, session_id: str | None) -> str:
+    return f"{session_id or 'default-session'}::{message.strip().lower()}"
+
+
+def _security_check(message: str) -> None:
+    blocked_terms = ["诈骗", "木马", "银行卡密码"]
+    if any(term in message for term in blocked_terms):
+        raise ValueError("输入内容包含不允许的敏感信息。")
+
+
+def process_request(payload, handler):
+    try:
+        _security_check(payload.message)
+        cache_key = _cache_key(payload.message, payload.session_id)
+        if cache_key in CACHE:
+            cached = CACHE[cache_key]
+            cached.debug["harness"] = "命中缓存，直接返回上一次结果。"
+            return cached
+
+        session_state = get_session_state(payload.session_id, payload.user_id)
+        answer_text, intent, sources, debug = handler(payload, session_state)
+        debug["harness"] = "完成安全检查、路由、缓存写入和错误兜底。"
+        result = HarnessResult(answer=answer_text, intent=intent, sources=sources, debug=debug)
+        CACHE[cache_key] = result
+        return result
+    except ValueError as error:
+        return HarnessResult(
+            answer=str(error),
+            intent="blocked",
+            sources=[],
+            debug={"harness": "安全检查拦截输入。"},
+        )
+    except Exception:
+        return HarnessResult(
+            answer="服务暂时不可用，请稍后再试。",
+            intent="error",
+            sources=[],
+            debug={"harness": "出现未预期异常，已返回兜底话术。"},
+        )
