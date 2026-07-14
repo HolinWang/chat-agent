@@ -11,6 +11,8 @@ class HarnessResult:
     intent: str
     sources: list[str]
     debug: dict[str, str | list[str]]
+    analysis_data: dict | None = None
+    actions: list[dict] | None = None
 
 
 CACHE: dict[str, HarnessResult] = {}
@@ -36,9 +38,14 @@ def process_request(payload, handler):
             return cached
 
         session_state = get_session_state(payload.session_id, payload.user_id)
-        answer_text, intent, sources, debug = handler(payload, session_state)
+        handler_result = handler(payload, session_state)
+        if len(handler_result) == 5:
+            answer_text, intent, sources, debug, analysis_data = handler_result
+        else:
+            answer_text, intent, sources, debug = handler_result
+            analysis_data = None
         debug["harness"] = "完成安全检查、路由、缓存写入和错误兜底。"
-        result = HarnessResult(answer=answer_text, intent=intent, sources=sources, debug=debug)
+        result = HarnessResult(answer=answer_text, intent=intent, sources=sources, debug=debug, analysis_data=analysis_data, actions=_compute_actions(intent))
         CACHE[cache_key] = result
         return result
     except ValueError as error:
@@ -55,3 +62,25 @@ def process_request(payload, handler):
             sources=[],
             debug={"harness": "出现未预期异常，已返回兜底话术。"},
         )
+
+
+def _compute_actions(intent: str) -> list[dict] | None:
+    if intent == "analysis":
+        return [
+            {"label": "查看完整分析", "type": "analysis", "icon": "chart"},
+        ]
+    if intent == "export":
+        return [
+            {"label": "导出 JSON", "type": "export_json", "icon": "download"},
+            {"label": "导出 CSV", "type": "export_csv", "icon": "download"},
+        ]
+    if intent == "import":
+        return [
+            {"label": "上传文件", "type": "import", "icon": "upload"},
+        ]
+    if intent == "chat":
+        return [
+            {"label": "分析流水数据", "type": "analysis", "icon": "chart"},
+            {"label": "导出会话记录", "type": "export_json", "icon": "download"},
+        ]
+    return None

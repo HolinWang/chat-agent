@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .api.chat import router as chat_router
+from .api.analysis import router as analysis_router
 
 
 app = FastAPI(title="E-commerce Customer Service Demo")
@@ -21,3 +22,4 @@ def health() -> dict[str, str]:
 
 
 app.include_router(chat_router)
+app.include_router(analysis_router)
