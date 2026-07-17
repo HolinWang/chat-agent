@@ -75,6 +75,7 @@ export function ChatWindow({ chat }: Props) {
             />
           </div>
           <MessageList
+            loading={chat.loading}
             messages={chat.messages}
             onTriggerAnalysis={() => chat.sendMessage("帮我分析一下最近的客服流水数据")}
           />

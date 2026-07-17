@@ -37,6 +37,9 @@ def ag_ui_chat(payload: ChatRequest) -> StreamingResponse:
             }
         )
 
+        # Immediately tell frontend we're working — sent BEFORE the blocking call
+        yield sse_event({"type": "STATE_SNAPSHOT", "snapshot": {"status": "processing", "phase": "thinking"}})
+
         result = process_request(payload, handle_customer_service)
         tool_name = tool_name_for_intent(result.intent)
 
